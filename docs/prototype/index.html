@@ -6,28 +6,54 @@
 <title>Минава · прототип</title>
 <meta name="theme-color" content="#E9EFE7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1512" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Минава">
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
+  /* Посоката и причините зад нея са в docs/РЕДИЗАЙН.md.
+     Правила извън палитрата не пишат цвят направо — само чрез тези имена. */
   :root {
-    --air:   #E9EFE7;
-    --paper: #FCFDFB;
-    --pine:  #17241C;
-    --alive: #1F7342;
-    --quiet: #6B7A70;
-    --line:  #D3DED0;
+    --air:   #E9EFE7;   /* фон */
+    --paper: #FCFDFB;   /* списъци и клавиши */
+    --soft:  #DBE7D9;   /* земята под кривата, второстепенни бутони */
+    --pine:  #17241C;   /* текст */
+    --alive: #1F7342;   /* кривата, основното действие, „Помощ" */
+    --quiet: #52625A;   /* второстепенен текст: поне 4,5:1 върху трите фона */
+    --trail: #7A9680;   /* оставащата част от кривата */
+    --line:  #D3DED0;   /* разделител в списък */
+
+    /* Таваните по ширина и височина важат само при едър Dynamic Type: дребното расте,
+       но не избутва действието и „Помощ" извън екрана (И-42). */
+    --t-small: 0.9rem;
+    --t-hint:  min(1rem, max(16px, 3vh));
+    --t-ui:    min(1.2rem, max(18px, 3.8vh));
+    --t-foot:  min(1.05rem, 6vw);
+    --t-title: min(1.65rem, 9vw);
+    --t-say:   min(clamp(1.8rem, 8vw, 2.5rem), 6.5vh);
+    /* Долната граница е 3.4rem = 54.4px ≈ 41pt: изискване И-41 е основната
+       дума в паник режим да не пада под 40pt. */
+    --t-word:  min(clamp(3.4rem, 17vw, 4.6rem), 9vh);
+
+    --r-surface: 18px;
+    --r-action:  32px;
+
+    /* Колона до 30rem, центрирана на широк екран. */
+    --gut: max(min(1.25rem, 24px), calc((100vw - 30rem) / 2));
+    --serif: ui-serif, Georgia, "Times New Roman", serif;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --air:   #0E1512;
-      --paper: #131C18;
+      --paper: #17211C;
+      --soft:  #1D2A23;
       --pine:  #E4EDE6;
-      --alive: #4FA97A;
-      --quiet: #8FA096;
-      --line:  #26332C;
+      --alive: #5DB888;
+      --quiet: #9AAAA0;
+      --trail: #5F7A6B;
+      --line:  #2A3831;
     }
   }
 
@@ -45,256 +71,199 @@
   }
 
   body { display: flex; flex-direction: column; }
+  p, h2, ul { margin: 0; padding: 0; }
 
   .marker {
     flex: none;
-    padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem 0.5rem;
+    padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem 0.25rem;
     text-align: center;
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: min(0.8rem, 18px);
     color: var(--quiet);
   }
 
   .screen {
-    flex: 1 1 auto;
-    display: none;
-    flex-direction: column;
-    padding: 0 1.25rem calc(env(safe-area-inset-bottom) + 1rem);
-    min-height: 0;
+    flex: 1 1 auto; min-height: 0;
+    display: none; flex-direction: column;
+    padding: 0 var(--gut);
+    overflow-y: auto;
   }
   .screen.on { display: flex; }
 
-  /* Всичко, което се докосва, е в долната трета и е поне 60pt високо. */
-  .actions { flex: none; display: flex; flex-direction: column; gap: 0.75rem; }
-
+  /* --- действията --- */
   button {
-    font: inherit;
-    font-size: 1.15rem;
-    width: 100%;
-    min-height: 64px;
-    border: 1px solid var(--alive);
-    border-radius: 14px;
-    background: var(--alive);
-    color: var(--paper);
-    padding: 0.9rem 1rem;
-    cursor: pointer;
+    font: inherit; color: inherit; text-align: inherit;
+    margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
   }
-  button.quiet { background: transparent; color: var(--alive); }
-  button.plain { background: transparent; color: var(--quiet); border-color: transparent; }
-  button:active { opacity: 0.85; }
+  :focus-visible { outline: 3px solid var(--alive); outline-offset: 3px; }
 
-  /* Дребен и тих, както в дизайна — но целта за докосване остава 60pt.
-     Малкият надпис не бива да значи малка цел. */
-  .help {
-    flex: none;
-    margin-top: 0.75rem;
-    text-align: center;
-    font-size: 0.82rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--quiet);
-    background: none; border: none;
-    min-height: 60px;
+  .actions { flex: none; display: flex; flex-direction: column; gap: 0.75rem; }
+  .btn {
+    width: 100%; min-height: 64px; padding: 0.75rem 1.25rem;
+    border-radius: var(--r-action);
+    background: var(--alive); color: var(--paper);
+    font-size: var(--t-ui); text-align: center;
   }
+  .btn.soft { background: var(--soft); color: var(--pine); }
+  /* Бутонът не изчезва, докато минимумът тече — сменя надписа и отстъпва назад.
+     Изчезващ бутон кара човек да търси, а търсенето е точно това, което
+     упражнението се опитва да намали. */
+  .btn.waiting { background: var(--soft); color: var(--quiet);
+                 font-variant-numeric: tabular-nums; }
+  .btn:active, .key:active { opacity: 0.8; }
+  .pair { display: flex; gap: 0.75rem; }
+  .pair .back { flex: none; width: 64px; padding: 0;
+                display: flex; align-items: center; justify-content: center; }
 
-  /* --- Екран 0 · входът --- */
-  #enter { justify-content: center; align-items: center; text-align: center; }
-  #enter .word {
-    font-family: ui-serif, Georgia, "Times New Roman", serif;
-    font-size: clamp(3.2rem, 22vw, 6rem);
-    line-height: 1;
-    color: var(--alive);
+  /* Долният ред е един и същ навсякъде: изходът вляво, „Помощ" вдясно. Тих на вид,
+     но целта за докосване остава 60pt. */
+  .foot {
+    flex: none; display: flex; justify-content: space-between;
+    padding: 0.5rem 0 calc(env(safe-area-inset-bottom) + 0.5rem);
   }
-  #enter .sub { margin-top: 1.25rem; color: var(--quiet); font-size: 1rem; }
-  #enter .tapzone {
-    position: absolute; inset: 0;
-    background: transparent; border: none;
+  .foot button { min-height: 60px; min-width: 96px; font-size: var(--t-foot); color: var(--quiet); }
+  .foot .help { margin-left: auto; text-align: right; color: var(--alive); font-weight: 600; }
+
+  /* --- едрата дума и изречението ---
+     Горният ред и отстоянието са еднакви на всички екрани, затова думата не се мести
+     между входа, дишането, паузата и стъпките. */
+  .topbar { flex: none; display: flex; align-items: center; min-height: 60px;
+            color: var(--quiet); }
+  .say {
+    flex: 1 1 auto; min-height: 25vh; overflow-y: auto;
+    padding-top: 7vh;
+    font-family: var(--serif);
+    /* Таванът е във `vh`, а не само в `rem`: при най-едрия Dynamic Type текстът
+       избутваше „Продължи" извън екрана (И-42). Остатъкът се превърта.
+       Измерването е в docs/ОПТИМИЗАЦИЯ.md, точка 1. */
+    font-size: var(--t-say);
+    line-height: 1.25;
+    text-wrap: balance;
   }
+  .word {
+    font-family: var(--serif); font-weight: 400;
+    font-size: var(--t-word); letter-spacing: -0.02em; line-height: 1.1;
+  }
+  .hint { flex: none; font-size: var(--t-hint); color: var(--quiet); line-height: 1.5; margin: 0.75rem 0 1rem; }
+
+  /* Къде сме в упражнението — същата линия като кривата, само че равна. */
+  .progress { flex: none; height: 3px; border-radius: 2px; background: var(--line); }
+  .progress i { display: block; height: 100%; border-radius: 2px; background: var(--alive);
+                transform-origin: left; transform: scaleX(0); }
+
+  /* --- вход и дишане: кривата е хоризонт ---
+     Под линията има земя и долният ред стои върху нея. */
+  .open { flex: 1 0 auto; padding-top: 7vh; }
+  .open .sub { margin-top: 0.75rem; color: var(--quiet); font-size: var(--t-ui); }
+  .open .count {
+    margin-top: 0.25rem; color: var(--alive); font-weight: 300; line-height: 1.1;
+    font-size: min(clamp(4.4rem, 21vw, 5.6rem), 11vh);
+    font-variant-numeric: tabular-nums; letter-spacing: -0.03em;
+  }
+  .scene { flex: none; margin: 0 calc(-1 * var(--gut)); }
+  .scene svg { display: block; width: 100%; height: clamp(90px, 23vh, 220px); }
+  .earth {
+    min-height: clamp(76px, 19vh, 180px); padding: 0 var(--gut);
+    background: var(--soft);
+    display: flex; flex-direction: column; justify-content: flex-end;
+  }
+  .hill { fill: var(--soft); }
+  .bed  { fill: none; stroke: var(--trail); stroke-width: 2; stroke-linejoin: round; }
+  .live { fill: none; stroke: var(--alive); stroke-width: 4; stroke-linejoin: round; }
+  .dot  { fill: var(--alive); }
+  .glow { fill: var(--alive); opacity: 0.18; }
+
+  #enter .word { color: var(--alive); }
+  #enter .tapzone { position: absolute; inset: 0; width: 100%; }
+  #enter .tapzone:focus-visible { outline-offset: -8px; }
+  #enter .foot { position: relative; z-index: 1; }
 
   /* Изходът от дишането. Появява се чак след първия пълен цикъл и стои горе вляво —
      най-трудната за палеца точка на екрана. Така човек, който е решил да спре, може;
      човек, който трепери, не излиза по невнимание. Решава противоречието между
      дизайна („няма бутон назад") и изискване И-07 („видим път назад"). */
-  #leave {
-    position: absolute; top: 0; left: 0;
-    min-height: 60px; min-width: 96px;
-    display: none; align-items: center;
-    padding: 0 0 0 1.25rem;
-    font-size: 0.82rem; letter-spacing: 0.1em; text-transform: uppercase;
-    color: var(--quiet); background: none; border: none; width: auto;
-  }
-  #leave.on { display: flex; }
+  #leave { visibility: hidden; min-height: 60px; min-width: 96px; font-size: var(--t-foot); }
+  #leave.on { visibility: visible; }
 
-  /* --- Екран 1 · дишането ---
-     Мерките идват от app-design.html: думата е по-малка от числото, двете са
-     ляво подравнени в центрирана сцена, а кривата стои непосредствено под тях —
-     не долепена за долния край на екрана. */
-  #breathe { justify-content: flex-end; }
-  .stage {
-    flex: 1 1 auto; min-height: 0;
-    display: flex; flex-direction: column; justify-content: center;
-  }
-  .stage .word {
-    font-family: ui-serif, Georgia, "Times New Roman", serif;
-    font-weight: 300;
-    /* Долната граница е 3.4rem = 54.4px ≈ 41pt: изискване И-41 е основната
-       дума в паник режим да не пада под 40pt. */
-    font-size: min(clamp(3.4rem, 16vw, 4.2rem), 9vh);
-    letter-spacing: -0.02em;
-    line-height: 1;
-    margin: 0;
-    color: var(--pine);
-  }
-  .stage .count {
-    font-weight: 300;
-    font-variant-numeric: tabular-nums;
-    font-size: min(clamp(4.4rem, 21vw, 5.6rem), 11vh);
-    letter-spacing: -0.03em;
-    line-height: 1;
-    margin: 0.6rem 0 0;
-    color: var(--alive);
-  }
-  #curve { display: block; width: 100%; height: 78px; margin-top: 2.1rem; }
-  .bed  { fill: none; stroke: var(--line);  stroke-width: 2; stroke-linecap: round; }
-  .live { fill: none; stroke: var(--alive); stroke-width: 2; stroke-linecap: round; }
-  .dot  { fill: var(--alive); }
-  .glow { fill: var(--alive); opacity: 0.18; }
+  /* --- скалите --- */
+  .ends { flex: none; display: flex; justify-content: space-between; gap: 1rem;
+          color: var(--quiet); font-size: var(--t-small); margin-bottom: 0.5rem; }
+  .key { min-height: 60px; border-radius: var(--r-surface); background: var(--paper);
+         font-size: var(--t-ui); text-align: center; font-variant-numeric: tabular-nums; }
+  .scale { flex: none; display: grid; gap: 8px; grid-template-columns: repeat(5, 1fr); }
+  /* Единайсет цели в два пълни реда: последната заема две места. Докосване, не
+     плъзгач — плъзгачът иска точност, а точност с треперещи ръце няма. */
+  .grid { flex: none; display: grid; gap: 8px; grid-template-columns: repeat(6, 1fr); }
+  .grid .key:last-child { grid-column: span 2; }
 
-  /* --- Екран 2 · паузата --- */
-  #pause { justify-content: flex-end; }
-  #pause .ask {
-    flex: 1 1 auto; display: flex; align-items: center;
-    font-family: ui-serif, Georgia, serif;
-    font-size: min(clamp(1.6rem, 7vw, 2.2rem), 6vh);
-    line-height: 1.3;
-  }
+  /* --- екраните със списък ---
+     Превърта се само съдържанието. „Назад" и „Помощ" остават под палеца. */
+  .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; position: relative;
+            margin: 0 calc(-1 * var(--gut)); padding: 1rem var(--gut) 1.5rem; }
+  .scroll + .foot { border-top: 1px solid var(--line); }
+  h2 { font-family: var(--serif); font-weight: 500; font-size: var(--t-title);
+       line-height: 1.2; text-wrap: balance; }
+  h2 + .lead { margin-top: 0.5rem; }
+  .lead { color: var(--quiet); line-height: 1.5; margin-bottom: 1.25rem; }
+  .note { color: var(--quiet); font-size: var(--t-small); line-height: 1.5; margin: 0.75rem 0 1.5rem; }
+  .result { color: var(--alive); font-family: var(--serif); font-size: var(--t-title);
+            margin-bottom: 1.25rem; }
 
-  /* --- Екран 3 · заземяване --- */
-  #ground { justify-content: flex-end; }
-  #ground .step { flex: none; color: var(--quiet); font-size: 0.95rem;
-                  letter-spacing: 0.06em; text-transform: uppercase; }
-  #ground .text, #practice .text {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto;
-    display: flex; align-items: center;
-    font-family: ui-serif, Georgia, serif;
-    /* Таванът е в `vh`, а не само в `rem`. При най-едрия Dynamic Type `rem` носеше
-       текста до 95 px и най-дългата стъпка искаше 1670 px при около 580 налични —
-       бутонът „Продължи" излизаше извън екрана (И-42). Сега текстът пак расте с
-       системния размер, но спира на 6.5vh, а остатъкът се превърта, вместо да
-       избутва действието. Измерването е в docs/ОПТИМИЗАЦИЯ.md, точка 1. */
-    font-size: min(clamp(1.8rem, 8vw, 2.6rem), 6.5vh);
-    line-height: 1.25;
-  }
-  #ground .hint { flex: none; color: var(--quiet); margin-bottom: 1rem; }
-
-  /* --- Екран 4 · след това --- */
-  #after { justify-content: flex-end; }
-  #after .done {
-    flex: 1 1 auto; display: flex; align-items: center;
-    font-family: ui-serif, Georgia, serif;
-    font-size: clamp(2.4rem, 14vw, 4rem);
-  }
-  #after .lead { flex: none; color: var(--quiet); margin-bottom: 1rem; line-height: 1.5; }
-  .scale { display: flex; gap: 0.6rem; margin-bottom: 0.75rem; }
-  .scale button { font-size: 1.4rem; padding: 0; }
-
-  /* --- Екран 5 · помощ --- */
-  #crisis { overflow-y: auto; padding-top: 0.5rem; }
-  #crisis h2 { font-family: ui-serif, Georgia, serif; font-size: 1.5rem; margin: 0.5rem 0 1rem; }
-  .line {
+  .group { background: var(--paper); border-radius: var(--r-surface); overflow: hidden;
+           margin-bottom: 1.25rem; list-style: none; container-type: inline-size; }
+  .cell {
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    min-height: 68px; padding: 0.9rem 1rem; margin-bottom: 0.6rem;
-    border: 1px solid var(--line); border-radius: 14px;
-    background: var(--paper); color: var(--pine); text-decoration: none;
+    width: 100%; min-height: 60px; padding: 0.85rem 1.15rem;
+    color: var(--pine); text-decoration: none; line-height: 1.35;
+    border-bottom: 1px solid var(--line);
   }
-  .line .name { font-size: 1rem; }
-  .line .hours { display: block; color: var(--quiet); font-size: 0.85rem; margin-top: 0.15rem; }
-  .line .num { font-size: 1.25rem; color: var(--alive); white-space: nowrap;
-               font-variant-numeric: tabular-nums; text-align: right; }
+  .group > :last-child, .group > :last-child > .cell { border-bottom: 0; }
+  .cell:focus-visible { outline-offset: -4px; border-radius: var(--r-surface); }
+  button.cell:active, a.cell:active { background: var(--soft); }
+  .cell strong { font-weight: 600; font-size: 1.1rem; }
+  .cell .what { display: block; color: var(--quiet); font-size: var(--t-small); margin-top: 0.15rem; }
+  .cell .meta { flex: none; color: var(--quiet); font-size: var(--t-small);
+                font-variant-numeric: tabular-nums; }
+
+  /* --- помощ --- */
+  .cell .num { flex: none; text-align: right; color: var(--alive); font-size: var(--t-ui);
+               font-variant-numeric: tabular-nums; }
   /* Цената се вижда ПРЕДИ набирането. Празно поле не значи безплатно. */
-  .line .cost { display: block; font-size: 0.75rem; color: var(--quiet);
-                letter-spacing: 0; margin-top: 0.15rem; }
-  .warn { color: var(--quiet); font-size: 0.85rem; line-height: 1.5; margin: 1rem 0; }
+  .cell .cost { display: block; max-width: 9.5rem; margin-top: 0.15rem;
+                color: var(--quiet); font-size: var(--t-small); }
+  .cell.first { background: var(--alive); min-height: 88px; }
+  .cell.first, .cell.first .num, .cell.first .cost, .cell.first .what { color: var(--paper); }
+  .cell.first .num { font-size: 2.2rem; line-height: 1.1; }
 
-  /* --- Екран 6 · за прототипа --- */
-  #about { overflow-y: auto; padding-top: 0.5rem; }
-  #about h2 { font-family: ui-serif, Georgia, serif; font-size: 1.4rem; margin: 0.5rem 0 0.75rem; }
-  #about p, #about li { line-height: 1.6; color: var(--pine); }
-  #about .muted { color: var(--quiet); font-size: 0.9rem; }
-  .row { display: flex; align-items: center; justify-content: space-between;
-         min-height: 64px; border-top: 1px solid var(--line); }
-  .row:last-of-type { border-bottom: 1px solid var(--line); }
+  /* При много едър шрифт двете колони не се събират — редът се нарежда надолу. */
+  @container (max-width: 15em) {
+    .cell { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+    .cell .num { text-align: left; }
+  }
 
-  /* --- Екран 7 · списъкът с упражнения ---
-     Режим „Трениране". Стои встрани от паник пътя: до него се стига нарочно, от
-     тихия надпис долу на входа, а не по невнимание. */
-  #practices { overflow-y: auto; padding-top: 0.5rem; }
-  #practices h2 { font-family: ui-serif, Georgia, serif; font-size: 1.5rem;
-                  margin: 0.5rem 0 0.35rem; }
-  #practices .lead, #rate .lead { color: var(--quiet); font-size: 0.9rem;
-                                  line-height: 1.5; margin: 0 0 1rem; }
-  .pick {
-    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    width: 100%; min-height: 68px; padding: 0.9rem 1rem; margin-bottom: 0.6rem;
-    border: 1px solid var(--line); border-radius: 14px;
-    background: var(--paper); color: var(--pine); text-align: left;
-    font-size: 1.05rem;
-  }
-  .pick .meta { color: var(--quiet); font-size: 0.8rem; white-space: nowrap; }
+  /* --- превключвател --- */
+  .knob { flex: none; width: 52px; height: 32px; padding: 3px; border-radius: 16px;
+          background: var(--trail); }
+  .knob::before { content: ""; display: block; width: 26px; height: 26px; border-radius: 13px;
+                  background: var(--paper); transition: transform 0.15s ease-out; }
+  [aria-checked="true"] .knob { background: var(--alive); }
+  [aria-checked="true"] .knob::before { transform: translateX(20px); }
+  @media (prefers-reduced-motion: reduce) { .knob::before { transition: none; } }
 
-  /* --- Екран 8 · самото упражнение ---
-     Наследява подредбата на заземяването: дребен надпис горе, едър текст в средата,
-     едно действие долу. Разликата е, че бутонът чака минимума. */
-  #practice { justify-content: flex-end; }
-  /* Изходът и надписът къде сме делят един ред. И двете са дребни и тихи, а така
-     не се застъпват — и горният край остава празен, както на другите екрани. */
-  .topbar { flex: none; display: flex; align-items: center;
-            justify-content: space-between; gap: 1rem; min-height: 60px; }
-  #practice .step { color: var(--quiet); font-size: 0.95rem;
-                    letter-spacing: 0.06em; text-transform: uppercase;
-                    text-align: right; }
-  /* Изходът стои горе вляво, както при дишането, и по същата причина. Тук обаче е
-     от първия миг: упражнение между епизодите не е нещо, от което да те пазим. */
-  #pleave {
-    min-height: 60px; min-width: 96px;
-    display: flex; align-items: center;
-    padding: 0; text-align: left;
-    font-size: 0.82rem; letter-spacing: 0.1em; text-transform: uppercase;
-    color: var(--quiet); background: none; border: none; width: auto;
-  }
-  /* Бутонът не изчезва и не посивява до неузнаваемост, докато минимумът тече —
-     сменя само надписа си. Изчезващ бутон кара човек да търси, а търсенето е
-     точно това, което упражнението се опитва да намали. */
-  button.waiting { background: transparent; color: var(--quiet); border-color: var(--line); }
+  details { border-top: 1px solid var(--line); }
+  summary { min-height: 60px; display: flex; align-items: center; cursor: pointer; }
+  summary::after { content: "+"; margin-left: auto; color: var(--quiet); font-size: var(--t-ui); }
+  details[open] summary::after { content: "–"; }
+  details .note { margin: 0 0 1rem; }
 
-  /* --- Екран 9 · скалата ---
-     Единайсет цели в две реда. Докосване, не плъзгач: плъзгачът иска точност,
-     а точност с треперещи ръце няма. */
-  #rate { justify-content: flex-end; }
-  #rate .ask {
-    flex: 1 1 auto; display: flex; align-items: center;
-    font-family: ui-serif, Georgia, serif;
-    font-size: clamp(1.6rem, 7vw, 2.2rem); line-height: 1.3;
-  }
-  .grid {
-    flex: none; display: grid; gap: 0.5rem;
-    grid-template-columns: repeat(6, 1fr);
-    margin-bottom: 0.75rem;
-  }
-  .grid button { font-size: 1.3rem; min-height: 60px; padding: 0; }
-  #rate .ends { flex: none; display: flex; justify-content: space-between;
-                color: var(--quiet); font-size: 0.8rem; margin-bottom: 1rem; }
+  /* --- таймер --- */
+  #timerleft { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--alive); font-weight: 300; line-height: 1.1;
+               font-size: min(clamp(4.4rem, 24vw, 6.5rem), 20vh);
+               font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+  #timerwhat { margin-top: 0.5rem; font-size: var(--t-title); }
 
-  /* Тихият вход към упражненията, долу на екрана с „Дишай".
-     Над зоната за докосване, за да не я краде, и с цел от 60pt. */
-  #totrain {
-    position: absolute; left: 0; right: 0;
-    bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
-    min-height: 60px; width: auto;
-    background: none; border: none; color: var(--quiet);
-    font-size: 0.82rem; letter-spacing: 0.1em; text-transform: uppercase;
-  }
+  /* Правилото за спиране. Стои над действието, тихо, но винаги видимо —
+     медитация без изход не се предлага. */
+  #pstop { color: var(--quiet); }
 
   /* Чува се от VoiceOver, не се вижда на екрана. Стъпката се обявява заедно с
      мястото си („Кръг 2 от 9"), без надписът да се повтаря визуално. */
@@ -303,50 +272,7 @@
     clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
   }
 
-  /* Секциите в списъка с упражнения. */
-  /* Редовете на менюто. По-високи от практиките, защото носят две реда текст и
-     защото това е първият избор — той трябва да е най-лесният. */
-  .menurow {
-    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    width: 100%; min-height: 76px; padding: 1rem; margin-bottom: 0.6rem;
-    border: 1px solid var(--line); border-radius: 14px;
-    background: var(--paper); color: var(--pine); text-align: left;
-    font-size: 1.1rem;
-  }
-  .menurow .what { display: block; color: var(--quiet); font-size: 0.85rem;
-                   margin-top: 0.2rem; line-height: 1.35; }
-  .menurow .count { color: var(--quiet); font-size: 0.8rem; white-space: nowrap; }
-
-  #section { overflow-y: auto; padding-top: 0.5rem; }
-  #section h2 { font-family: ui-serif, Georgia, serif; font-size: 1.5rem;
-                margin: 0.5rem 0 0.35rem; }
-  #section .lead { color: var(--quiet); font-size: 0.9rem; line-height: 1.5;
-                   margin: 0 0 1rem; }
-
-  #screening { overflow-y: auto; padding-top: 0.5rem; }
-  #screening h2 { font-family: ui-serif, Georgia, serif; font-size: 1.5rem;
-                  margin: 0.5rem 0 0.35rem; }
-  #screening .lead { color: var(--quiet); font-size: 0.9rem; line-height: 1.5;
-                     margin: 0 0 1rem; }
-  #screeninglist li { line-height: 1.6; margin-bottom: 0.4rem; }
-  #screeninglist ul { margin: 0 0 1rem; padding-left: 1.2rem; }
-
-
-  #timer { justify-content: flex-end; }
-  #timer .count { text-align: center; font-variant-numeric: tabular-nums; }
-  #timer .lead { text-align: center; color: var(--quiet); margin: 0.75rem 0 0; }
-
-  #practices h3 {
-    font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase;
-    color: var(--quiet); font-weight: 500;
-    margin: 1.5rem 0 0.6rem;
-  }
-  #practices h3:first-of-type { margin-top: 0.5rem; }
-
-  /* Правилото за спиране. Стои под действието, тихо, но винаги видимо —
-     медитация без изход не се предлага. */
-  #pstop { flex: none; color: var(--quiet); font-size: 0.85rem; line-height: 1.45;
-           margin: 0 0 0.75rem; }
+  [hidden] { display: none !important; }
 
   /* Ограничаването на движението се спазва в кода, не със стил: точката спира да
      пълзи и се мести само при смяна на фаза. Информацията остава, движението — не. */
@@ -354,211 +280,291 @@
 </head>
 <body>
 
-<div class="marker" id="marker">прототип · стойностите не са одобрени</div>
+<div class="marker" id="marker">Прототип, стойностите не са одобрени</div>
 
 <!-- ЕКРАН 0 · входът -->
 <section class="screen on" id="enter">
-  <div class="word">Дишай</div>
-  <div class="sub">докосни където и да е</div>
-  <button class="tapzone" id="tapzone" aria-label="Започни"></button>
-  <button id="totrain" data-go="practices">Упражнения</button>
+  <div class="topbar"></div>
+  <div class="open">
+    <p class="word">Дишай</p>
+    <p class="sub">Докосни където и да е</p>
+  </div>
+  <div class="scene">
+    <svg id="hillsvg" aria-hidden="true">
+      <path id="hillfill" class="hill"/><path id="hillbed" class="live"/>
+    </svg>
+    <div class="earth">
+      <button class="tapzone" id="tapzone" aria-label="Започни дишането"></button>
+      <div class="foot">
+        <button id="totrain" data-go="practices">Упражнения</button>
+        <button class="help" data-go="crisis">Помощ</button>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- ЕКРАН 1 · дишането -->
 <section class="screen" id="breathe">
-  <button id="leave" data-go="after">Стига</button>
-  <div class="stage">
+  <div class="topbar"><button id="leave" data-go="after">Стига</button></div>
+  <div class="open">
     <p class="word" id="word" role="status" aria-live="assertive" aria-atomic="true">Вдишай</p>
     <p class="count" id="count" aria-hidden="true">4</p>
-    <svg id="curve" viewBox="0 0 340 78" preserveAspectRatio="none" aria-hidden="true">
-      <path id="path" class="bed"/>
-      <path id="pathdone" class="live"/>
-      <circle id="glow" class="glow" cx="0" cy="70" r="11"/>
-      <circle id="playhead" class="dot" cx="0" cy="70" r="4"/>
-    </svg>
   </div>
-  <button class="help" data-go="crisis">Помощ</button>
+  <div class="scene">
+    <svg id="curve" aria-hidden="true">
+      <clipPath id="past"><rect id="pastrect" x="0" y="0" width="0" height="100%"/></clipPath>
+      <path id="fill" class="hill"/>
+      <path id="path" class="bed"/>
+      <path id="pathdone" class="live" clip-path="url(#past)"/>
+      <circle id="glow" class="glow" r="17"/>
+      <circle id="playhead" class="dot" r="7"/>
+    </svg>
+    <div class="earth">
+      <div class="foot"><button class="help" data-go="crisis">Помощ</button></div>
+    </div>
+  </div>
 </section>
 
 <!-- ЕКРАН 2 · паузата -->
 <section class="screen" id="pause">
-  <div class="ask" id="ask">Мина ли най-силното?</div>
+  <div class="topbar"></div>
+  <div class="say" id="ask">Мина ли най-силното?</div>
   <div class="actions">
-    <button id="again" class="quiet">Още веднъж</button>
-    <button data-go="ground">Продължи</button>
-    <button class="quiet" data-go="after">Стига</button>
+    <button class="btn soft" id="again">Още веднъж</button>
+    <button class="btn" data-go="ground">Продължи</button>
   </div>
-  <button class="help" data-go="crisis">Помощ</button>
+  <div class="foot">
+    <button data-go="after">Стига</button>
+    <button class="help" data-go="crisis">Помощ</button>
+  </div>
 </section>
 
 <!-- ЕКРАН 3 · заземяване -->
 <section class="screen" id="ground">
-  <div class="step" id="gstep" aria-hidden="true">Стъпка 1 от 5</div>
-  <div class="text" id="gtext" role="status" aria-live="polite" aria-atomic="true">
+  <div class="topbar" id="gstep" aria-hidden="true">Стъпка 1 от 5</div>
+  <div class="progress" aria-hidden="true"><i id="gbar"></i></div>
+  <div class="say" role="status" aria-live="polite" aria-atomic="true">
     <span class="sr" id="gstepsr"></span><span id="gtextbody">Намери пет неща, които виждаш.</span>
   </div>
-  <div class="hint">Няма нужда да ги казваш на глас. Само ги забележи.</div>
-  <div class="actions"><button id="gnext">Продължи</button></div>
-  <button class="help" data-go="crisis">Помощ</button>
+  <p class="hint">Няма нужда да ги казваш на глас. Само ги забележи.</p>
+  <div class="actions"><button class="btn" id="gnext">Продължи</button></div>
+  <div class="foot">
+    <button data-go="after">Стига</button>
+    <button class="help" data-go="crisis">Помощ</button>
+  </div>
 </section>
 
 <!-- ЕКРАН 4 · след това -->
 <section class="screen" id="after">
-  <div class="done">Мина.</div>
-  <div class="lead">Ако ти се иска, отбележи колко силно беше. Става за петнайсет секунди.</div>
+  <div class="topbar"></div>
+  <div class="say"><p class="word">Мина.</p></div>
+  <p class="hint">Ако ти се иска, отбележи колко силно беше. Става за петнайсет секунди.</p>
+  <div class="ends"><span>1 най-слабо</span><span>5 най-силно</span></div>
   <div class="scale" id="scale">
-    <button>1</button><button>2</button><button>3</button><button>4</button><button>5</button>
+    <button class="key">1</button><button class="key">2</button><button class="key">3</button><button class="key">4</button><button class="key">5</button>
   </div>
-  <div class="actions">
-    <button class="plain" data-go="about">Не сега</button>
+  <div class="foot">
+    <button data-go="enter">Не сега</button>
+    <button class="help" data-go="crisis">Помощ</button>
   </div>
 </section>
 
 <!-- ЕКРАН 5 · помощ -->
 <section class="screen" id="crisis">
-  <h2>Ако ти е нужен човек сега</h2>
-  <a class="line" href="tel:112">
-    <span class="name">Спешни повиквания<span class="hours">денонощно</span></span>
-    <span class="num">112<span class="cost">безплатно</span></span></a>
-  <a class="line" href="tel:080011977">
-    <span class="name">Национална линия за подкрепа<span class="hours">за проверка</span></span>
-    <span class="num">0800 11 977<span class="cost">безплатно · непроверено</span></span></a>
-  <a class="line" href="tel:080020202">
-    <span class="name">Спешна психотерапевтична помощ<span class="hours">за проверка</span></span>
-    <span class="num">0800 20 202<span class="cost">безплатно · непроверено</span></span></a>
-  <a class="line" href="tel:024923030">
-    <span class="name">Телефон на доверието, БЧК<span class="hours">за проверка</span></span>
-    <span class="num">02 492 30 30<span class="cost">по тарифа — не е безплатен</span></span></a>
-  <a class="line" href="tel:116111">
-    <span class="name">Национална линия за деца<span class="hours">за проверка</span></span>
-    <span class="num">116 111<span class="cost">цената не е проверена</span></span></a>
-  <p class="warn"><strong>Внимание:</strong> нито един от тези номера не е проверен лично.
-     Събрани са от публични източници. В истинското приложение непроверен номер не се
-     показва.</p>
-  <div class="actions"><button class="quiet" data-go="enter">Назад</button></div>
+  <div class="scroll">
+    <h2 style="margin-bottom:1rem">Ако ти е нужен човек сега</h2>
+    <div class="group">
+      <a class="cell first" href="tel:112">
+        <span><strong>Спешни повиквания</strong><span class="what">денонощно</span></span>
+        <span class="num">112<span class="cost">безплатно</span></span></a>
+    </div>
+    <p class="note"><strong>Внимание:</strong> нито един от тези номера не е проверен лично.
+       Събрани са от публични източници. В истинското приложение непроверен номер не се
+       показва.</p>
+    <div class="group">
+      <a class="cell" href="tel:080011977">
+        <span>Национална линия за подкрепа<span class="what">за проверка</span></span>
+        <span class="num">0800 11 977<span class="cost">безплатно, непроверено</span></span></a>
+      <a class="cell" href="tel:080020202">
+        <span>Спешна психо&shy;терапевтична помощ<span class="what">за проверка</span></span>
+        <span class="num">0800 20 202<span class="cost">безплатно, непроверено</span></span></a>
+      <a class="cell" href="tel:024923030">
+        <span>Телефон на доверието, БЧК<span class="what">за проверка</span></span>
+        <span class="num">02 492 30 30<span class="cost">по тарифа, не е безплатен</span></span></a>
+      <a class="cell" href="tel:116111">
+        <span>Национална линия за деца<span class="what">за проверка</span></span>
+        <span class="num">116 111<span class="cost">цената не е проверена</span></span></a>
+    </div>
+  </div>
+  <div class="foot"><button id="crisisback">Назад</button></div>
 </section>
 
 <!-- ЕКРАН 6 · за прототипа -->
 <section class="screen" id="about">
-  <h2>Това е прототип</h2>
-  <p>Служи да се провери как изглежда и как звучи приложението — на слънце, с една ръка, с
-     твоя размер на буквите. Изхвърля се, когато свърши работа.</p>
+  <div class="scroll">
+    <h2>Това е прототип</h2>
+    <p class="lead">Служи да се провери как изглежда и как звучи приложението — на слънце, с
+       една ръка, с твоя размер на буквите. Изхвърля се, когато свърши работа.</p>
 
-  <div class="row" id="voicerow"><span>Глас</span>
-    <button class="quiet" id="voicebtn" style="width:auto;min-width:120px">изключен</button></div>
-  <p class="muted" id="novoice" style="display:none">На това устройство няма български глас,
-     затова гласът не се предлага. Приложението не иска от теб да инсталираш нищо —
-     вибрацията и текстът носят упражнението.</p>
-  <div class="row"><span>Числото за отброяване</span>
-    <button class="quiet" id="countbtn" style="width:auto;min-width:120px">показано</button></div>
-  <p class="muted">Числото е <strong>превключвател за проба, не настройка в приложението</strong>.
-     За повечето хора то е опора; за част от хората броенето е самото натрапливо поведение.
-     Решава се едно за всички след TestFlight, а не с настройка, която човек в паника да
-     избира.</p>
-  <div class="row"><span>Секунди до първото вдишване</span><span id="measured" class="muted">—</span></div>
-  <div class="row"><span>Последна промяна в скалата</span><span id="lastchange" class="muted">—</span></div>
-  <div class="row"><span>Личен режим</span>
-    <button class="quiet" id="personalbtn" style="width:auto;min-width:120px">изключен</button></div>
-  <p class="muted">Включва <strong>предизвикването</strong> — упражнения, които нарочно
-     вдигат пулса и дишането. Те не са минали през психолог и нямат истински екраниращи
-     въпроси, затова стоят изключени за всеки, който отвори този адрес. Включиш ли ги, преди
-     всяко идва екран с противопоказанията.</p>
-  <div class="row"><span>Версия</span><span id="build" class="muted">—</span></div>
-  <div class="row"><span>Нова версия</span>
-    <button class="quiet" id="checkupdate" style="width:auto;min-width:120px">провери</button></div>
-  <p class="muted">Телефонът не винаги тегли новата версия сам — iOS държи приложението
-     заспало и при връщане просто го събужда. Редът горе казва коя версия е пред теб, а
-     бутонът пита наново и презарежда, ако има по-нова.</p>
-  <p class="muted">Пази се <strong>само последната стойност</strong> — не график, не дни
-     подред, не брой упражнения. Серия при тревожен човек е вреда, а не насърчение.
-     Стойността стои на този телефон и не отива никъде.</p>
+    <div class="group">
+      <div id="voicerow"><button class="cell" id="voicebtn" role="switch" aria-checked="false">
+        <span>Глас</span><span class="knob"></span></button></div>
+      <button class="cell" id="countbtn" role="switch" aria-checked="true">
+        <span>Число за отброяване</span><span class="knob"></span></button>
+      <button class="cell" id="personalbtn" role="switch" aria-checked="false">
+        <span>Личен режим<span class="what">Показва и предизвикването</span></span><span class="knob"></span></button>
+    </div>
+    <p class="note" id="novoice" style="display:none">На това устройство няма български глас,
+       затова гласът не се предлага. Приложението не иска от теб да инсталираш нищо —
+       вибрацията и текстът носят упражнението.</p>
 
-  <p class="muted"><strong>Какво не може да се провери тук.</strong> Вибрация — Safari на iOS
-     няма надеждна вибрация, а вибрацията е упражнението. Джаджа на заключен екран, Контролен
-     център, жива активност, часовник. Реалните секунди от заключен екран.</p>
-  <p class="muted"><strong>Упражнението спира при заключен екран.</strong> Safari спира
-     страницата, когато телефонът заспи или смениш приложението. При връщане времето е
-     пресметнато вярно, но между двете няма нищо. В истинското приложение точно тогава
-     работи вибрацията — това е разликата, която прототипът не може да покаже.</p>
-  <p class="muted"><strong>Числата са запълващи.</strong> Вдишване 4, задържане 2, издишване 6,
-     пет пъти. Нямат клинична стойност и чакат психолог. Текстът на заземяването също.</p>
-  <p class="muted">Минава е инструмент за самопомощ, не медицинско изделие. Не замества
-     преглед, диагноза или лечение. При криза: 112.</p>
-  <div class="actions"><button data-go="enter">Отначало</button></div>
+    <div class="group">
+      <div class="cell"><span>Време до първото вдишване</span><span id="measured" class="meta">—</span></div>
+      <div class="cell"><span>Последна промяна в скалата</span><span id="lastchange" class="meta">—</span></div>
+      <div class="cell"><span>Версия</span><span id="build" class="meta">—</span></div>
+      <button class="cell" id="checkupdate"><span>Нова версия</span><span class="num" id="checklabel">Провери</span></button>
+    </div>
+
+    <p class="note">Минава е инструмент за самопомощ, не медицинско изделие. Не замества
+       преглед, диагноза или лечение. При криза: 112.</p>
+
+    <details><summary>Какво включва личният режим</summary>
+      <p class="note">Включва <strong>предизвикването</strong> — упражнения, които нарочно
+       вдигат пулса и дишането. Те не са минали през психолог и нямат истински екраниращи
+       въпроси, затова стоят изключени за всеки, който отвори този адрес. Включиш ли ги, преди
+       всяко идва екран с противопоказанията.</p></details>
+    <details><summary>Защо числото може да се скрие</summary>
+      <p class="note">Числото е <strong>превключвател за проба, не настройка в приложението</strong>.
+       За повечето хора то е опора; за част от хората броенето е самото натрапливо поведение.
+       Решава се едно за всички след TestFlight, а не с настройка, която човек в паника да
+       избира.</p></details>
+    <details><summary>Какво се пази</summary>
+      <p class="note">Пази се <strong>само последната стойност</strong> — не график, не дни
+       подред, не брой упражнения. Серия при тревожен човек е вреда, а не насърчение.
+       Стойността стои на този телефон и не отива никъде.</p></details>
+    <details><summary>Как стига нова версия</summary>
+      <p class="note">Телефонът не винаги тегли новата версия сам — iOS държи приложението
+       заспало и при връщане просто го събужда. „Версия“ казва коя е пред теб, а „Провери“
+       пита наново и презарежда.</p></details>
+    <details><summary>Какво не може да се провери тук</summary>
+      <p class="note">Вибрация — Safari на iOS няма надеждна вибрация, а вибрацията е
+       упражнението. Джаджа на заключен екран, Контролен център, жива активност, часовник.
+       Реалните секунди от заключен екран.</p>
+      <p class="note"><strong>Упражнението спира при заключен екран.</strong> Safari спира
+       страницата, когато телефонът заспи или смениш приложението. При връщане времето е
+       пресметнато вярно, но между двете няма нищо. В истинското приложение точно тогава
+       работи вибрацията — това е разликата, която прототипът не може да покаже.</p></details>
+    <details><summary>Числата са запълващи</summary>
+      <p class="note">Вдишване 4, задържане 2, издишване 6, пет пъти. Нямат клинична стойност
+       и чакат психолог. Текстът на заземяването също.</p></details>
+  </div>
+  <div class="foot">
+    <button data-go="practices">Назад</button>
+    <button class="help" data-go="crisis">Помощ</button>
+  </div>
 </section>
 
 <!-- ЕКРАН 7 · менюто с видовете упражнения -->
 <section class="screen" id="practices">
-  <h2>Упражнения</h2>
-  <p class="lead">Кратки практики за между епизодите. Правят се в спокоен момент, не по
-     време на атака — за това е „Дишай“.</p>
-  <div id="menulist"></div>
-  <p class="lead">Чернови са. Не са минали през психолог и формулировките са наши.</p>
-  <div class="actions"><button class="quiet" data-go="enter">Назад</button></div>
+  <div class="scroll">
+    <h2>Упражнения</h2>
+    <p class="lead">Кратки практики за между епизодите. Правят се в спокоен момент, не по
+       време на атака — за това е „Дишай“.</p>
+    <div id="menulist"></div>
+    <p class="note">Чернови са. Не са минали през психолог и формулировките са наши.</p>
+    <div class="group"><button class="cell" data-go="about"><span>За прототипа</span></button></div>
+  </div>
+  <div class="foot">
+    <button data-go="enter">Назад</button>
+    <button class="help" data-go="crisis">Помощ</button>
+  </div>
 </section>
 
 <!-- ЕКРАН 7а · един вид упражнения -->
 <section class="screen" id="section">
-  <h2 id="sectiontitle">Упражнения</h2>
-  <p class="lead" id="sectionlead"></p>
-  <p class="lead" id="presult" style="display:none"></p>
-  <div id="picklist"></div>
-  <div class="actions"><button class="quiet" data-go="practices">Назад</button></div>
+  <div class="scroll" id="sectionscroll">
+    <h2 id="sectiontitle">Упражнения</h2>
+    <p class="lead" id="sectionlead"></p>
+    <p class="result" id="presult" role="status" style="display:none"></p>
+    <div class="group" id="picklist"></div>
+  </div>
+  <div class="foot">
+    <button data-go="practices">Назад</button>
+    <button class="help" data-go="crisis">Помощ</button>
+  </div>
 </section>
 
 <!-- ЕКРАН 7г · таймер -->
 <section class="screen" id="timer">
-  <div class="stage" style="justify-content:center">
-    <p class="count" id="timerleft" role="status" aria-live="off">20:00</p>
-    <p class="lead" id="timerwhat">Прозорец за притеснение</p>
+  <div class="topbar"></div>
+  <div class="say">
+    <p id="timerleft" role="timer" aria-live="off">20:00</p>
+    <p id="timerwhat" role="status">Прозорец за притеснение</p>
   </div>
-  <div class="actions">
-    <button id="timerstart">Започни</button>
-    <button class="quiet" id="timerstop" data-go="practices">Спри</button>
+  <div class="actions"><button class="btn" id="timerstart">Започни</button></div>
+  <div class="foot">
+    <button id="timerstop" data-go="practices">Спри</button>
+    <button class="help" data-go="crisis">Помощ</button>
   </div>
 </section>
 
 <!-- ЕКРАН 7д · преди предизвикване -->
 <section class="screen" id="screening">
-  <h2 id="screeningtitle">Преди предизвикване</h2>
-  <p class="lead">Предизвикването вдига пулса и дишането нарочно. Ако нещо от долните е
-     вярно за теб, не го прави днес — или изобщо, без да питаш лекар.</p>
-  <div id="screeninglist"></div>
-  <p class="lead"><strong>Това не са екраниращи въпроси от специалист.</strong> Те са
-     предупрежденията, които всяко упътване за физическо натоварване носи. Истинските
-     чакат задача 6.4.</p>
-  <div class="actions">
-    <button id="screeningok">Нито едно от тях</button>
-    <button class="quiet" data-go="practices">Не сега</button>
+  <div class="scroll">
+    <h2 id="screeningtitle">Преди предизвикване</h2>
+    <p class="lead">Предизвикването вдига пулса и дишането нарочно. Ако нещо от долните е
+       вярно за теб, не го прави днес — или изобщо, без да питаш лекар.</p>
+    <div id="screeninglist"></div>
+    <p class="note"><strong>Това не са екраниращи въпроси от специалист.</strong> Те са
+       предупрежденията, които всяко упътване за физическо натоварване носи. Истинските
+       чакат задача 6.4.</p>
+    <!-- Вътре в превъртането нарочно: стига се до него след въпросите, не преди тях. -->
+    <div class="actions"><button class="btn" id="screeningok">Нито едно от тях</button></div>
+  </div>
+  <div class="foot">
+    <button data-go="practices">Не сега</button>
+    <button class="help" data-go="crisis">Помощ</button>
   </div>
 </section>
 
 <!-- ЕКРАН 8 · едно упражнение -->
 <section class="screen" id="practice">
-  <div class="topbar">
-    <button id="pleave">Спри</button>
-    <div class="step" id="pstep" aria-hidden="true">Стъпка 1</div>
-  </div>
-  <div class="text" id="ptext" role="status" aria-live="polite" aria-atomic="true">
+  <div class="topbar" id="pstep" aria-hidden="true">Стъпка 1</div>
+  <div class="progress" aria-hidden="true"><i id="pbar"></i></div>
+  <div class="say" id="ptext" role="status" aria-live="polite" aria-atomic="true">
     <span class="sr" id="pstepsr"></span><span id="ptextbody"></span>
   </div>
-  <p id="pstop" style="display:none"></p>
+  <p class="hint" id="pstop" style="display:none"></p>
   <div class="actions">
-    <button class="plain" id="pback" style="display:none">Една стъпка назад</button>
-    <button class="plain" id="ptimer" style="display:none">Пусни таймера</button>
-    <button class="plain" id="prepeat" style="display:none">Повтори на глас</button>
-    <button id="pnext">Продължи</button>
+    <button class="btn soft" id="ptimer" style="display:none">Пусни таймера</button>
+    <button class="btn soft" id="prepeat" style="display:none">Повтори на глас</button>
+    <div class="pair">
+      <button class="btn soft back" id="pback" style="display:none" aria-label="Една стъпка назад">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button class="btn" id="pnext">Продължи</button>
+    </div>
   </div>
-  <button class="help" data-go="crisis">Помощ</button>
+  <!-- Изходът тук е от първия миг и е под палеца: упражнение между епизодите не е
+       нещо, от което да те пазим. -->
+  <div class="foot">
+    <button id="pleave">Спри</button>
+    <button class="help" data-go="crisis">Помощ</button>
+  </div>
 </section>
 
 <!-- ЕКРАН 9 · скалата -->
 <section class="screen" id="rate">
-  <div class="ask" id="rask">Колко силно е сега?</div>
-  <p id="rwas" class="lead" style="display:none"></p>
+  <div class="topbar"></div>
+  <div class="say" id="rask">Колко силно е сега?</div>
+  <p id="rwas" class="hint" style="display:none"></p>
+  <div class="ends"><span>0 спокойно</span><span>10 най-силното</span></div>
   <div class="grid" id="rgrid"></div>
-  <div class="ends"><span>0 · спокойно</span><span>10 · най-силното</span></div>
-  <div class="actions"><button class="plain" id="rskip">Прескочи</button></div>
+  <div class="foot">
+    <button id="rskip">Прескочи</button>
+    <button class="help" data-go="crisis">Помощ</button>
+  </div>
 </section>
 
 <script src="practices.js"></script>
@@ -592,65 +598,97 @@
   var tapAt = 0, firstCueAt = 0;
   var ticker = 0, startedAt = 0, lastPhase = -1, groundStep = 0;
 
+  // „Помощ" се отваря отвсякъде. От тих екран човек се връща там, където е бил; от
+  // упражнение — на входа, защото упражнението вече е спряно.
+  var QUIET_SCREENS = ["enter", "after", "about", "practices", "section"];
+  var crisisFrom = "enter";
+
   function show(name) {
+    if (name === "crisis") {
+      crisisFrom = QUIET_SCREENS.filter(function (id) {
+        return el(id).classList.contains("on");
+      })[0] || "enter";
+    }
     screens.forEach(function (id) {
       el(id).classList.toggle("on", id === name);
     });
-    el("marker").style.visibility = (name === "about") ? "hidden" : "visible";
   }
 
+  function setSwitch(id, on) { el(id).setAttribute("aria-checked", on ? "true" : "false"); }
+  function setBar(id, done, all) { el(id).style.transform = "scaleX(" + (done / all) + ")"; }
+
   // --- времевата линия, същата структура като в MinavaCore ---
-  function steps() {
+  function steps(cycles, entry, exit) {
     var out = [], t = 0, i, j;
-    out.push({ kind: "entry", start: 0, dur: ENTRY });
-    t = ENTRY;
-    for (i = 0; i < CYCLES; i++) {
+    out.push({ kind: "entry", start: 0, dur: entry });
+    t = entry;
+    for (i = 0; i < cycles; i++) {
       for (j = 0; j < CYCLE.length; j++) {
         out.push({ kind: "phase", word: CYCLE[j].word, start: t, dur: CYCLE[j].dur, phase: j });
         t += CYCLE[j].dur;
       }
     }
-    out.push({ kind: "exit", start: t, dur: EXIT });
+    out.push({ kind: "exit", start: t, dur: exit });
     return out;
   }
 
-  var TIMELINE = steps();
+  var TIMELINE = steps(CYCLES, ENTRY, EXIT);
   var TOTAL = TIMELINE[TIMELINE.length - 1].start + EXIT;
 
   // --- кривата: цялото упражнение, за да се вижда колко остава ---
-  function buildCurve() {
-    // Пропорциите са от дизайна: кривата лежи ниско и се вдига нагоре, а не е
-    // центрирана. Така издишването слиза до самото дъно и асиметрията се вижда.
-    // Ширината на viewBox следва реалната ширина на екрана, за да е мащабът 1:1.
-    // Иначе разтягането прави точката и ореола ѝ елипси на по-широк телефон.
-    var w = Math.max(el("curve").clientWidth || 0, 240), base = 70, amp = 58, d = "";
-    el("curve").setAttribute("viewBox", "0 0 " + w + " 78");
-    function x(sec) { return (sec / TOTAL) * w; }
-    d += "M " + x(0) + " " + base;
-    TIMELINE.forEach(function (s) {
-      var x0 = x(s.start), x1 = x(s.start + s.dur);
-      if (s.kind !== "phase") { d += " L " + x1 + " " + base; return; }
-      if (s.phase === 0) {            // вдишване — нагоре
-        d += " C " + (x0 + (x1 - x0) * 0.45) + " " + base +
-             ", " + (x0 + (x1 - x0) * 0.55) + " " + (base - amp) +
-             ", " + x1 + " " + (base - amp);
-      } else if (s.phase === 1) {     // задържане — равно горе
-        d += " L " + x1 + " " + (base - amp);
-      } else {                        // издишване — надолу, по-дълго
-        d += " C " + (x0 + (x1 - x0) * 0.45) + " " + (base - amp) +
-             ", " + (x0 + (x1 - x0) * 0.55) + " " + base +
-             ", " + x1 + " " + base;
+  //
+  // Хоризонталата е време, вертикалата е дъхът. Точката се смята от същата функция,
+  // от която е нарисувана линията, затова винаги казва същото като думата. Преди
+  // вървеше по ДЪЛЖИНАТА на линията и на „Задръж" още се изкачваше.
+  function breathAt(sec, timeline) {
+    for (var i = 0; i < timeline.length; i++) {
+      var s = timeline[i];
+      if (sec >= s.start && sec < s.start + s.dur) {
+        if (s.kind !== "phase") { return 0; }
+        if (s.phase === 1) { return 1; }
+        var u = (sec - s.start) / s.dur, eased = u * u * (3 - 2 * u);
+        return s.phase === 0 ? eased : 1 - eased;
       }
-    });
-    el("path").setAttribute("d", d);
-    el("pathdone").setAttribute("d", d);
-    var len = el("path").getTotalLength();
-    el("pathdone").style.strokeDasharray = len;
-    el("pathdone").style.strokeDashoffset = len;
-    return len;
+    }
+    return 0;
   }
 
-  var CURVELEN = 0;
+  // Линията стига до двата ръба на екрана, но упражнението започва и свършва с
+  // отстъп, за да не е точката наполовина отрязана. viewBox следва реалната ширина:
+  // мащабът е 1:1 и точката остава кръг.
+  function drawHills(svgId, lineIds, fillId, timeline) {
+    var svg = el(svgId), last = timeline[timeline.length - 1];
+    var total = last.start + last.dur;
+    var w = Math.max(svg.clientWidth || 0, 240), h = Math.max(svg.clientHeight || 0, 60);
+    var pad = 24, base = h - 6, d = "M 0 " + base, i, n = 400;
+    // Един хълм може да е висок. Пет тесни и високи върха приличат на кардиограма, а
+    // точно това човек в паника не бива да вижда — затова височината следва ширината
+    // на един дъх.
+    var cycles = timeline.filter(function (s) { return s.phase === 0; }).length;
+    var amp = Math.min(h - 30, (w / cycles) * 0.85);
+    var geo = {
+      x: function (sec) { return pad + (sec / total) * (w - 2 * pad); },
+      y: function (sec) { return base - amp * breathAt(sec, timeline); }
+    };
+    svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+    for (i = 0; i <= n; i++) {
+      var sec = total * i / n;
+      d += " L " + geo.x(sec).toFixed(1) + " " + geo.y(sec).toFixed(1);
+    }
+    d += " L " + w + " " + base;
+    lineIds.forEach(function (id) { el(id).setAttribute("d", d); });
+    el(fillId).setAttribute("d", d + " L " + w + " " + h + " L 0 " + h + " Z");
+    return geo;
+  }
+
+  var GEO = null;
+  function buildCurve() {
+    GEO = drawHills("curve", ["path", "pathdone"], "fill", TIMELINE);
+  }
+  // На входа е един-единствен хълм — един дъх.
+  function buildEntrance() {
+    drawHills("hillsvg", ["hillbed"], "hillfill", steps(1, 1, 1));
+  }
 
   // Български глас може да липсва на устройството. Тогава гласът просто не се
   // предлага — без съобщение за грешка и без подкана да инсталираш нещо. Текстът и
@@ -741,14 +779,14 @@
     //
     // При ограничено движение точката не пълзи — застива в началото на фазата и
     // се мести чак на следващата. Кривата остава четима, движението изчезва.
-    var portion = Math.min((REDUCED ? step.start : elapsed) / TOTAL, 1);
+    var at = Math.min(REDUCED ? step.start : elapsed, TOTAL);
     try {
-      var head = el("path").getPointAtLength(CURVELEN * portion);
-      el("playhead").setAttribute("cx", head.x);
-      el("playhead").setAttribute("cy", head.y);
-      el("glow").setAttribute("cx", head.x);
-      el("glow").setAttribute("cy", head.y);
-      el("pathdone").style.strokeDashoffset = CURVELEN * (1 - portion);
+      var x = GEO.x(at), y = GEO.y(at);
+      ["playhead", "glow"].forEach(function (id) {
+        el(id).setAttribute("cx", x);
+        el(id).setAttribute("cy", y);
+      });
+      el("pastrect").setAttribute("width", x);
     } catch (e) { /* мълчаливо */ }
 
   }
@@ -759,7 +797,7 @@
     firstCueAt = 0;
     lastPhase = -1;
     show("breathe");
-    CURVELEN = buildCurve();
+    buildCurve();
     startedAt = performance.now();
     clearInterval(ticker);
     ticker = setInterval(tick, 50);
@@ -786,8 +824,9 @@
   // Смяна на ориентацията или на размера на шрифта променя ширината — кривата се
   // построява наново, за да не се разтегне.
   window.addEventListener("resize", function () {
-    if (!ticker) { return; }
-    CURVELEN = buildCurve();
+    if (el("enter").classList.contains("on")) { buildEntrance(); }
+    if (!el("breathe").classList.contains("on")) { return; }
+    buildCurve();
     tick();
   });
 
@@ -829,12 +868,19 @@
         renderGround();
       }
       show(target);
+      if (target === "enter") { buildEntrance(); }
     });
+  });
+
+  el("crisisback").addEventListener("click", function () {
+    show(crisisFrom);
+    if (crisisFrom === "enter") { buildEntrance(); }
   });
 
   function renderGround() {
     var label = "Стъпка " + (groundStep + 1) + " от " + GROUNDING.length;
     el("gstep").textContent = label;
+    setBar("gbar", groundStep + 1, GROUNDING.length);
     // Надписът се чува веднъж, заедно с текста, вместо да е втора област, която
     // говори едновременно с първата.
     el("gstepsr").textContent = label + ". ";
@@ -861,11 +907,11 @@
   });
 
   Array.prototype.forEach.call(el("scale").children, function (b) {
-    b.addEventListener("click", function () { show("about"); });
+    b.addEventListener("click", function () { show("enter"); buildEntrance(); });
   });
 
   function paintPersonal() {
-    el("personalbtn").textContent = personalOn ? "включен" : "изключен";
+    setSwitch("personalbtn", personalOn);
   }
 
   el("personalbtn").addEventListener("click", function () {
@@ -878,13 +924,13 @@
 
   el("countbtn").addEventListener("click", function () {
     SHOW_COUNT = !SHOW_COUNT;
-    el("countbtn").textContent = SHOW_COUNT ? "показано" : "скрито";
+    setSwitch("countbtn", SHOW_COUNT);
     if (!SHOW_COUNT) { el("count").textContent = ""; }
   });
 
   el("voicebtn").addEventListener("click", function () {
     voiceOn = !voiceOn;
-    el("voicebtn").textContent = voiceOn ? "включен" : "изключен";
+    setSwitch("voicebtn", voiceOn);
     if (voiceOn) { speak("Готово"); }
   });
 
@@ -1007,13 +1053,15 @@
   // Първият избор е между пет неща, не между двайсет и шест. Двайсет и шест реда са
   // списък; пет са въпрос, на който човек може да отговори.
   function renderMenu() {
-    var list = el("menulist");
+    var list = el("menulist"), group = document.createElement("div");
+    group.className = "group";
     list.innerHTML = "";
+    list.appendChild(group);
 
     sectionsInOrder().forEach(function (section) {
       var found = practicesIn(section);
       var b = document.createElement("button");
-      b.className = "menurow";
+      b.className = "cell";
 
       var left = document.createElement("span");
       var name = document.createElement("strong");
@@ -1025,13 +1073,20 @@
       left.appendChild(what);
 
       var count = document.createElement("span");
-      count.className = "count";
+      count.className = "meta";
       count.textContent = found.length;
+      count.setAttribute("aria-label", found.length + " упражнения");
 
       b.appendChild(left);
       b.appendChild(count);
       b.addEventListener("click", function () { openSection(section); });
-      list.appendChild(b);
+      // Предизвикването стои отделно от останалите, а не като шести ред сред тях.
+      if (section === "challenge") {
+        group = document.createElement("div");
+        group.className = "group";
+        list.appendChild(group);
+      }
+      group.appendChild(b);
     });
 
   }
@@ -1043,6 +1098,7 @@
     el("presult").style.display = "none";
     renderList(section);
     show("section");
+    el("sectionscroll").scrollTop = 0;
   }
 
   function renderList(section) {
@@ -1051,7 +1107,7 @@
 
     practicesIn(section).forEach(function (p) {
       var b = document.createElement("button");
-      b.className = "pick";
+      b.className = "cell";
       var name = document.createElement("span");
       name.textContent = p.title;
       var meta = document.createElement("span");
@@ -1076,8 +1132,10 @@
     box.innerHTML = "";
     if (!SCREENING) { return; }
     var list = document.createElement("ul");
+    list.className = "group";
     SCREENING.questions.forEach(function (q) {
       var li = document.createElement("li");
+      li.className = "cell";
       li.textContent = q;
       list.appendChild(li);
     });
@@ -1142,6 +1200,9 @@
     P.stepAt = performance.now();
     var step = P.seq[index], label = stepLabel(step);
     el("pstep").textContent = label;
+    // Подготовката не е стъпка от броенето, затова и линията я държи на нула.
+    var body = P.seq.filter(function (s) { return s.round > 0; });
+    setBar("pbar", body.indexOf(step) + 1, body.length);
     el("pstepsr").textContent = label + ". ";
     el("ptextbody").textContent = step.bg;
 
@@ -1214,6 +1275,8 @@
       saveReading(P.before, P.after, P.practice.id);
       el("presult").textContent = "Беше " + P.before + ". Сега " + P.after + ".";
       el("presult").style.display = "";
+      // Списъкът пази мястото си, а резултатът е най-горе — без това не се вижда.
+      el("sectionscroll").scrollTop = 0;
     }
     // Предизвикването не свършва със списък. То свършва с пътя обратно.
     if (goToRecovery(P.practice)) { return; }
@@ -1289,7 +1352,7 @@
     for (i = 0; i <= 10; i++) {
       (function (value) {
         var b = document.createElement("button");
-        b.className = "quiet";
+        b.className = "key";
         b.textContent = String(value);
         b.addEventListener("click", function () { rate(value); });
         grid.appendChild(b);
@@ -1329,6 +1392,7 @@
     TIMER.seconds = seconds;
     el("timerwhat").textContent = what;
     el("timerstart").textContent = "Започни";
+    el("timerstop").textContent = "Назад";
     el("timerleft").textContent = Math.floor(seconds / 60) + ":00";
     show("timer");
   }
@@ -1341,6 +1405,7 @@
   el("timerstart").addEventListener("click", function () {
     TIMER.endsAt = performance.now() + TIMER.seconds * 1000;
     el("timerwhat").textContent = "Сега е позволено.";
+    el("timerstop").textContent = "Спри";
     el("timerstart").textContent = "Отначало";
     clearInterval(TIMER.tick);
     // Веднъж в секунда стига: това не е упражнение, което води, а часовник, който чака.
@@ -1349,6 +1414,7 @@
   });
 
 
+  buildEntrance();
   paintPersonal();
   renderMenu();
   showLastReading();
@@ -1362,9 +1428,9 @@
   // Версията на прототипа. Вдига се заедно с името на кеша в sw.js, а
   // tools/sync_prototype.py --check проваля билда, ако двете се разминат — иначе
   // ще обещава обновяване, което не е стигнало до телефона.
-  var BUILD = 8;
+  var BUILD = 9;
 
-  el("build").textContent = "прототип " + BUILD + " · " +
+  el("build").textContent = "прототип " + BUILD + ", " +
                             CATALOGUE.length + " упражнения";
 
   // Презареждане само когато е безопасно. Насред дишане или упражнение новата
@@ -1377,6 +1443,9 @@
   }
 
   if ("serviceWorker" in navigator) {
+    // При първото отваряне няма стара версия за сменяне. Презареждане тогава само би
+    // върнало на входа човек, който вече е отворил менюто.
+    var hadVersion = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js").then(function (reg) {
       // Питаме при всяко отваряне. Без това Safari проверява рядко и по свой график.
       try { reg.update(); } catch (e) {}
@@ -1384,13 +1453,13 @@
 
     navigator.serviceWorker.addEventListener("message", function (event) {
       if (!event.data || event.data.type !== "minava-updated") { return; }
+      if (!hadVersion) { hadVersion = true; return; }
       if (safeToReload()) { location.reload(); }
     });
   }
 
   el("checkupdate").addEventListener("click", function () {
-    var button = el("checkupdate");
-    button.textContent = "проверявам";
+    el("checklabel").textContent = "Проверявам";
     if (!("serviceWorker" in navigator)) { location.reload(); return; }
     navigator.serviceWorker.getRegistration().then(function (reg) {
       return reg ? reg.update() : null;
